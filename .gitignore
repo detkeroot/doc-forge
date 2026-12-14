@@ -23,6 +23,7 @@ profiles/inspected_*.yaml
 # Environment
 .direnv/
 .venv/
+.superpowers/
 
 # Local guides
 gigacode_student_guide.md

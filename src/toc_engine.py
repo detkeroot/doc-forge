@@ -13,19 +13,20 @@ from src.schema import DocProfile
 def create_table_of_contents(
     doc: Document,
     profile: DocProfile,
-    items: List[Tuple[str, int, int]]  # (title, level, page_num)
+    items: List[Tuple[str, int, int]],  # (title, level, page_num)
+    toc_title: str = "СОДЕРЖАНИЕ",
 ):
     """
-    Генерирует страницу «СОДЕРЖАНИЕ» с отточиями и выравниванием номеров страниц по правому краю.
+    Генерирует страницу оглавления с отточиями и выравниванием номеров страниц по правому краю.
     """
-    # Заголовок СОДЕРЖАНИЕ
+    # Заголовок оглавления
     p_toc_head = doc.add_paragraph()
     p_toc_head.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p_toc_head.paragraph_format.space_before = Pt(0)
     p_toc_head.paragraph_format.space_after = Pt(profile.headings.h1.spacing_after_pt)
     p_toc_head.paragraph_format.line_spacing = 1.5
     
-    r_head = p_toc_head.add_run("СОДЕРЖАНИЕ")
+    r_head = p_toc_head.add_run(toc_title)
     r_head.font.name = profile.body.font_family
     r_head.font.size = Pt(profile.headings.h1.font_size_pt)
     r_head.font.bold = True

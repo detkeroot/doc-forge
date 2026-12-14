@@ -134,7 +134,7 @@ def set_cell_margins_and_borders(cell, top=100, bottom=100, left=150, right=150,
     tcPr.append(tcMar)
 
 
-def build_document(md_content: str, profile: DocProfile, output_path: Path, base_dir: Optional[Path] = None):
+def build_document(md_content: str, profile: DocProfile, output_path: Path, base_dir: Optional[Path] = None, no_title: bool = False):
     """
     Главная функция сборки Markdown -> DOCX с применением профиля.
     """
@@ -168,11 +168,18 @@ def build_document(md_content: str, profile: DocProfile, output_path: Path, base
 
     field_aliases = {
         "author": "student_name",
+        "author_name": "student_name",
         "student": "student_name",
         "group": "student_group",
         "supervisor": "supervisor_name",
         "topic": "theme",
+        "event": "event_name",
+        "category": "category_students",
     }
+    if "template" in fm and hasattr(profile, "title_page"):
+        profile.title_page.template = str(fm["template"])
+    if ("title_lang" in fm or "lang" in fm) and hasattr(profile, "title_page"):
+        profile.title_page.lang = str(fm.get("title_lang", fm.get("lang")))
     for k, v in fm.items():
         target_k = field_aliases.get(k, k)
         if hasattr(title_data, target_k):
@@ -181,7 +188,14 @@ def build_document(md_content: str, profile: DocProfile, output_path: Path, base
     doc = Document()
 
     # 1. Генерируем титульный лист (Стр. 1), если не отключен
-    has_title_page = fm.get("title_page", True) and not fm.get("no_title", False)
+    if no_title:
+        has_title_page = False
+    elif "title_page" in fm:
+        has_title_page = bool(fm["title_page"])
+    elif "no_title" in fm:
+        has_title_page = not bool(fm["no_title"])
+    else:
+        has_title_page = getattr(profile, "title_page", None) is not None and profile.title_page.enabled
     if has_title_page:
         create_title_page(doc, profile, title_data)
     else:
@@ -192,7 +206,8 @@ def build_document(md_content: str, profile: DocProfile, output_path: Path, base
         sec_main.right_margin = Mm(profile.page.margins.right_mm)
         sec_main.top_margin = Mm(profile.page.margins.top_mm)
         sec_main.bottom_margin = Mm(profile.page.margins.bottom_mm)
-        if profile.page.page_numbering.enabled and fm.get("page_numbering", False):
+        enable_num = profile.page.page_numbering.enabled and fm.get("page_numbering", True)
+        if enable_num:
             setup_page_numbering(sec_main, profile)
         else:
             sec_main.header.is_linked_to_previous = False
@@ -206,7 +221,7 @@ def build_document(md_content: str, profile: DocProfile, output_path: Path, base
     if "toc" in fm and isinstance(fm["toc"], list):
         for item in fm["toc"]:
             toc_items.append((item.get("title", ""), item.get("level", 1), item.get("page", 3)))
-        create_table_of_contents(doc, profile, toc_items)
+        create_table_of_contents(doc, profile, toc_items, toc_title=str(fm.get("toc_title", "СОДЕРЖАНИЕ")))
 
     # 3. Парсим строки Markdown
     lines = body_md.split("\n")
@@ -252,35 +267,26 @@ def build_document(md_content: str, profile: DocProfile, output_path: Path, base
                 r.font.bold = True
             continue
 
-        # Заголовок 1 уровня (# ЗАГОЛОВОК)
-        if line.startswith("# ") and not line.startswith("## "):
-            heading_text = line[2:].strip()
+        # Универсальная обработка заголовков Markdown (1-6 уровней: #, ##, ###, ####, #####, ######)
+        h_match = re.match(r'^(#{1,6})\s+(.*)$', line)
+        if h_match:
+            h_level = len(h_match.group(1))
+            heading_text = h_match.group(2).strip()
             p = doc.add_paragraph()
-            style = profile.headings.h1
-            # Не добавляем лишний разрыв страницы, если заголовок идет первым сразу после TOC
-            apply_paragraph_style(p, style, profile, is_first_heading=first_h1)
-            add_formatted_runs(p, heading_text, style, all_caps=style.all_caps)
-            first_h1 = False
-            i += 1
-            continue
-
-        # Заголовок 2 уровня (## 1.1 Заголовок)
-        if line.startswith("## ") and not line.startswith("### "):
-            heading_text = line[3:].strip()
-            p = doc.add_paragraph()
-            style = profile.headings.h2
-            apply_paragraph_style(p, style, profile)
-            add_formatted_runs(p, heading_text, style, all_caps=style.all_caps)
-            i += 1
-            continue
-
-        # Заголовок 3 уровня (### 1.1.1 Пункт)
-        if line.startswith("### "):
-            heading_text = line[4:].strip()
-            p = doc.add_paragraph()
-            style = profile.headings.h3
-            apply_paragraph_style(p, style, profile)
-            add_formatted_runs(p, heading_text, style, all_caps=style.all_caps)
+            if h_level == 1:
+                style = profile.headings.h1
+                apply_paragraph_style(p, style, profile, is_first_heading=first_h1)
+                add_formatted_runs(p, heading_text, style, all_caps=style.all_caps)
+                first_h1 = False
+            elif h_level == 2:
+                style = profile.headings.h2
+                apply_paragraph_style(p, style, profile)
+                add_formatted_runs(p, heading_text, style, all_caps=style.all_caps)
+            else:
+                # 3, 4, 5, 6 уровни заголовков (h3 стиль)
+                style = profile.headings.h3
+                apply_paragraph_style(p, style, profile)
+                add_formatted_runs(p, heading_text, style, all_caps=style.all_caps)
             i += 1
             continue
 
@@ -445,6 +451,21 @@ def build_document(md_content: str, profile: DocProfile, output_path: Path, base
             add_formatted_runs(p, item_text, profile.body)
             i += 1
             continue
+        # Цитаты и выноски (> текст)
+        if line.startswith("> "):
+            quote_text = line[2:].strip()
+            p = doc.add_paragraph()
+            q_style = profile.body.model_copy()
+            q_style.italic = True
+            apply_paragraph_style(p, q_style, profile)
+            p.paragraph_format.left_indent = Mm(15)
+            p.paragraph_format.first_line_indent = Mm(0)
+            p.paragraph_format.space_before = Pt(3)
+            p.paragraph_format.space_after = Pt(3)
+            add_formatted_runs(p, quote_text, q_style)
+            i += 1
+            continue
+
 
         clean_line = line
         align_override = None

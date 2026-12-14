@@ -148,6 +148,18 @@ class TitleDefaults(BaseModel):
     supervisor_title: str = Field(default="преподаватель")
     city: str = Field(default="Самара")
     year: int = Field(default=2026)
+    author_title: Optional[str] = Field(default=None, description="Должность автора (напр. 'педагог дополнительного образования')")
+    organization: Optional[str] = Field(default=None, description="Образовательная организация")
+    event_name: Optional[str] = Field(default=None, description="Название семинара/конкурса/мастерской")
+    nomination: Optional[str] = Field(default=None, description="Номинация конкурса")
+    category_students: Optional[str] = Field(default=None, description="Категория обучающихся (напр. '7–15 лет (дети с ЗПР)')")
+    co_authors: Optional[str] = Field(default=None, description="Соавторы / методисты")
+
+
+class TitlePageConfig(BaseModel):
+    enabled: bool = Field(default=True, description="Генерировать ли отдельный титульный лист")
+    template: str = Field(default="college", description="Тип шаблона титульного листа ('college', 'pedagogical', 'cdt_metallurg', 'academic', 'none')")
+    lang: Literal["ru", "en"] = Field(default="ru", description="Язык меток титульного листа ('ru' или 'en')")
 
 
 class MetaInfo(BaseModel):
@@ -164,3 +176,4 @@ class DocProfile(BaseModel):
     headings: HeadingStyles = Field(default_factory=HeadingStyles)
     elements: ElementStyles = Field(default_factory=ElementStyles)
     title_defaults: TitleDefaults = Field(default_factory=TitleDefaults)
+    title_page: TitlePageConfig = Field(default_factory=TitlePageConfig)
