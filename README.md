@@ -279,7 +279,7 @@ async def dispatch_task(task_id: str) -> None:
 1. **Категорический запрет на сырые бинарники:** Агенту запрещено собирать файлы `.docx`, `.pdf` или `.pptx` вручную скриптами.
 2. **Академические работы и отчеты (СаМеК / ГОСТ):** Собираются **строго через `doc-forge build`**.
 3. **Векторные статьи, формулы и шпаргалки:** Собираются через `typst compile` (навык `skill://typst-pdf`).
-4. **Презентации к защите проектов:** Собираются через `marp --pptx` (навык `skill://marp-pptx`).
+4. **Нативные редактируемые презентации PPTX (16:9):** Собираются **строго через `doc-forge deck`** с поддержкой журнальной темы `editorial_medical`, полноэкранных фонов обложки, встроенных KPI-рядов, мульти-галерей изображений и визуального рендера `doc-forge preview`. Подробный стандарт оформления описан в [docs/EDITORIAL_DECK_GUIDE.md](docs/EDITORIAL_DECK_GUIDE.md).
 5. **Быстрые черновики:** Собираются через `pandoc` (навык `skill://docx-pandoc`).
 
 ---
@@ -288,6 +288,8 @@ async def dispatch_task(task_id: str) -> None:
 
 ```text
 doc-forge/
+├── docs/
+│   └── EDITORIAL_DECK_GUIDE.md  # 🎨 Стандарт премиум-презентаций (Editorial Serif + 3D AI Art)
 ├── src/
 │   ├── converters/              # 📥 Модули семантического парсинга (Ingestion)
 │   │   ├── base.py              # Базовый класс конвертера и схема ConversionResult
@@ -302,6 +304,7 @@ doc-forge/
 │   ├── schema.py                # Pydantic v2 схемы валидации DocProfile
 │   ├── title_engine.py          # Генератор изолированного титульного листа СаМеК/ГОСТ
 │   ├── toc_engine.py            # Построитель нативного оглавления с отточиями
+│   ├── deck_builder.py          # 🎨 Нативный генератор редактируемых PPTX (Editorial, Top Visual, Grid)
 │   ├── compiler.py              # 📤 Детерминированный транслятор Markdown -> DOCX
 │   ├── inspector.py             # Реверс-инжиниринг макетов документов в YAML
 │   └── cli.py                   # Интерфейс командной строки (Typer + Rich)

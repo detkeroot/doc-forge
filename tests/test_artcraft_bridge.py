@@ -58,6 +58,24 @@ class TestArtCraftBridge(unittest.TestCase):
         self.assertTrue(res_pdf.exists(), "Сконвертированный PDF должен существовать")
         self.assertGreater(res_pdf.stat().st_size, 1000, "PDF должен содержать данные")
 
+    def test_render_presentation_slides(self):
+        """Проверяет пакетный рендер слайдов презентации в PNG через DeckCraft."""
+        from pptx import Presentation
+        from src.artcraft_bridge import render_presentation_slides
+
+        pptx_path = Path(self.test_dir.name) / "test_mini.pptx"
+        prs = Presentation()
+        prs.slides.add_slide(prs.slide_layouts[6])
+        prs.slides.add_slide(prs.slide_layouts[6])
+        prs.save(str(pptx_path))
+
+        out_dir = Path(self.test_dir.name) / "slides_preview"
+        pngs = render_presentation_slides(pptx_path, out_dir=out_dir)
+        self.assertEqual(len(pngs), 2)
+        for p in pngs:
+            self.assertTrue(p.exists())
+            self.assertGreater(p.stat().st_size, 100)
+
     def test_render_page_preview_docx(self):
         """Проверяет генерацию PNG превью из DOCX через WordCraft."""
         png_out = Path(self.test_dir.name) / "docx_page1.png"
