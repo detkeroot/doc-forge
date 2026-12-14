@@ -153,7 +153,8 @@ def render_page_preview(
     elif suffix in [".pptx", ".deckcraft"]:
         dc_bin = find_craft_binary("deckcraft-cli")
         if dc_bin:
-            cmd = [str(dc_bin), "render", str(file_path), "--slide", str(page), str(out_png)]
+            slide_idx = max(0, page - 1)
+            cmd = [str(dc_bin), "render", str(file_path), "--slide", str(slide_idx), str(out_png)]
             res = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=15)
             if res.returncode == 0 and out_png.exists():
                 return out_png
@@ -171,6 +172,36 @@ def render_page_preview(
                 return out_png
 
     raise RuntimeError(f"Не удалось сгенерировать превью страницы {page} для файла '{file_path.name}'.")
+
+
+def render_presentation_slides(
+    pptx_path: Path,
+    out_dir: Optional[Path] = None,
+    dpi: int = 150,
+) -> List[Path]:
+    """
+    Пакетно рендерит все слайды презентации (.pptx) в PNG-изображения с помощью deckcraft-cli.
+    Возвращает упорядоченный список путей к созданным изображениям.
+    """
+    pptx_path = Path(pptx_path).resolve()
+    if not pptx_path.exists():
+        raise FileNotFoundError(f"Файл презентации '{pptx_path}' не найден!")
+
+    target_dir = Path(out_dir).resolve() if out_dir else pptx_path.parent / f"{pptx_path.stem}_previews"
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    dc_bin = find_craft_binary("deckcraft-cli")
+    if not dc_bin:
+        raise RuntimeError("Утилита deckcraft-cli не найдена в системе.")
+
+    env = _get_craft_env()
+    cmd = [str(dc_bin), "render", str(pptx_path), "--all", str(target_dir)]
+    res = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=30)
+    if res.returncode != 0:
+        print(f"[ArtCraft Bridge] Ошибка пакетного рендера слайдов: {res.stderr}")
+
+    rendered_files = sorted(list(target_dir.glob("slide-*.png")) + list(target_dir.glob("slide_*.png")))
+    return rendered_files
 
 
 def inspect_document_structure(file_path: Path) -> Dict[str, Any]:

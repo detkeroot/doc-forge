@@ -27,6 +27,7 @@ from src.deck_builder import build_presentation
 from src.artcraft_bridge import (
     fast_convert_docx_to_pdf,
     render_page_preview,
+    render_presentation_slides,
     inspect_document_structure,
     open_in_artcraft,
     is_artcraft_available,
@@ -200,6 +201,7 @@ def build_cmd(
     output: Optional[Path] = typer.Option(None, "-o", "--output", help="Путь к результирующему .docx файлу"),
     pdf: bool = typer.Option(False, "--pdf", help="Автоматически экспортировать результат в PDF"),
     engine: str = typer.Option("artcraft", "--engine", help="Движок экспорта в PDF: 'artcraft' (быстрый ~50мс) или 'libreoffice'"),
+    no_title: bool = typer.Option(False, "--no-title", help="Отключить генерацию титульного листа (для свободных документов, докладов, справок)"),
 ):
     """
     [ОБРАТНЫЙ ХОД] Скомпилировать Markdown документ в стилизованный DOCX (и PDF) по профилю ГОСТ.
@@ -227,7 +229,7 @@ def build_cmd(
     console.print(f"[cyan]📋 Профиль:[/cyan] [bold green]{profile.meta.name}[/bold green] ({profile.meta.institution})")
 
     try:
-        build_document(md_text, profile, out_path, base_dir=input_file.parent.resolve())
+        build_document(md_text, profile, out_path, base_dir=input_file.parent.resolve(), no_title=no_title)
         messages = [
             f"[bold green]✓ Документ DOCX успешно создан:[/bold green] {out_path}",
             f"[dim]Стандарт: {profile.meta.standard} | Шрифт: {profile.body.font_family} {profile.body.font_size_pt}pt | Интервал: {profile.body.line_spacing}[/dim]",
@@ -255,6 +257,8 @@ def build_cmd(
 def deck_cmd(
     input_file: Path = typer.Argument(..., help="Путь к входному Markdown файлу презентации"),
     output: Optional[Path] = typer.Option(None, "-o", "--output", help="Путь к результирующему файлу .pptx"),
+    theme: str = typer.Option("samek_academic", "-t", "--theme", help="Тема оформления (samek_academic, modern_dark, clean_slate)"),
+    preview: bool = typer.Option(False, "--preview", help="Автоматически отрендерить все слайды в PNG через ArtCraft"),
 ):
     """
     [ПРЕЗЕНТАЦИИ] Собрать нативную, 100% редактируемую презентацию PPTX (16:9) с автоскачиванием изображений.
@@ -264,17 +268,27 @@ def deck_cmd(
         raise typer.Exit(1)
 
     out_path = output or input_file.with_suffix(".pptx")
-    console.print(f"[cyan]🎨 Сборка презентации PowerPoint (16:9):[/cyan] {input_file.name} -> [bold green]{out_path.name}[/bold green]")
+    console.print(f"[cyan]🎨 Сборка презентации PowerPoint (16:9, тема '{theme}'):[/cyan] {input_file.name} -> [bold green]{out_path.name}[/bold green]")
     console.print("[dim]Инварианты: 100% редактируемый текст, нативные фигуры, автоскачивание картинок.[/dim]")
 
     with open(input_file, "r", encoding="utf-8") as f:
         md_text = f.read()
 
     try:
-        build_presentation(md_text, out_path)
-        console.print(Panel.fit(
-            f"[bold green]✓ Нативная презентация PPTX успешно создана:[/bold green] [bold]{out_path}[/bold]\n"
+        build_presentation(md_text, out_path, theme_name=theme)
+        messages = [
+            f"[bold green]✓ Нативная презентация PPTX успешно создана:[/bold green] [bold]{out_path}[/bold]",
             f"[dim]Все элементы (текст, карточки, таблицы) полностью редактируемы в PowerPoint, Impress и DeckCraft.[/dim]",
+        ]
+
+        if preview:
+            preview_dir = out_path.parent / f"{out_path.stem}_previews"
+            console.print(f"[cyan]🖼️ Рендер превью слайдов через ArtCraft DeckCraft в:[/cyan] {preview_dir.name}/")
+            pngs = render_presentation_slides(out_path, out_dir=preview_dir)
+            messages.append(f"[bold green]✓ Отрендерено {len(pngs)} слайдов в PNG для визуального контроля:[/bold green] [bold]{preview_dir}[/bold]")
+
+        console.print(Panel.fit(
+            "\n".join(messages),
             title="Doc-Forge Deck Успех",
             border_style="green",
         ))
